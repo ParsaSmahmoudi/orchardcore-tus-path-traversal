@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="OrchardCore TUS Path Traversal">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05070f"/><stop offset="0.6" stop-color="#0b1324"/><stop offset="1" stop-color="#131c36"/></linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.5" stop-color="#818cf8"/><stop offset="1" stop-color="#e879f9"/></linearGradient>
+    <radialGradient id="g1" cx="0.15" cy="0.2" r="0.8"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.35"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2" cx="0.9" cy="0.85" r="0.7"><stop offset="0" stop-color="#a855f7" stop-opacity="0.4"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1280" height="360" fill="url(#bg)"/>
+  <rect width="1280" height="360" fill="url(#g1)"/>
+  <rect width="1280" height="360" fill="url(#g2)"/>
+  <rect x="0" y="0" width="1280" height="5" fill="url(#acc)"/>
+  <g transform="translate(110 150)">
+    <polygon points="0 -92 80 -46 80 46 0 92 -80 46 -80 -46" fill="#0a1122" stroke="url(#acc)" stroke-width="5" filter="url(#soft)"/>
+    <text x="0" y="30" text-anchor="middle" font-family="Consolas, monospace" font-size="86" font-weight="700" fill="#e2e8f0">{ }</text>
+  </g>
+  <text x="250" y="118" font-family="Segoe UI, Arial, sans-serif" font-size="58" font-weight="800" fill="#f8fafc" filter="url(#soft)">OrchardCore</text>
+  <text x="250" y="190" font-family="Segoe UI, Arial, sans-serif" font-size="66" font-weight="800" fill="url(#acc)">TUS Path Traversal</text>
+  <text x="250" y="240" font-family="Consolas, monospace" font-size="22" fill="#93c5fd">DELETE /api/media/tus/..\..\..\victim.txt  →  204</text>
+  <g transform="translate(250 270)">
+    <rect x="0" y="0" width="240" height="38" rx="19" fill="#0b1224" stroke="#f43f5e" stroke-width="2"/>
+    <circle cx="22" cy="19" r="6" fill="#f43f5e"/>
+    <text x="40" y="25" font-family="Consolas, monospace" font-size="17" font-weight="700" fill="#fda4af">CVE pending · High 7.1</text>
+  </g>
+  <text x="520" y="295" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#94a3b8">authenticated · Windows-hosted · arbitrary file deletion</text>
+  <text x="1180" y="330" text-anchor="end" font-family="Consolas, monospace" font-size="16" fill="#67e8f9">github.com/ParsaSmahmoudi/orchardcore-tus-path-traversal</text>
+  <text x="110" y="330" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#94a3b8">Parsa Mahmoudi · coordinated disclosure</text>
+</svg>

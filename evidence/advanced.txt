@@ -1,0 +1,10 @@
+== F-001 supplementary evidence ==
+base: http://127.0.0.1:5099
+[unauth] DELETE traversal -> 404 | victim exists: True
+[auth] login -> OK
+[auth] raw backslash  -> 204 | deleted: True
+[auth] encoded %5C    -> 204 | deleted: True
+[auth] encoded %2F    -> 404 | deleted: False
+[auth] HEAD oracle   -> 200 (200 = file exists on disk)
+[auth] absolute path -> 204 | deleted: True
+[done] victim recreated at E:\vastaiQwen3.8-27b\hunts\oss-aspnet\lab\victim.txt

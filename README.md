@@ -1,23 +1,37 @@
-# OrchardCore — TUS upload ID path traversal (arbitrary file deletion)
+<p align="center"><img src="assets/banner.svg" alt="OrchardCore TUS Path Traversal" width="100%"></p>
 
-Authorized security research by **Parsa Mahmoudi**.
+# OrchardCore — TUS Upload-ID Path Traversal (CVE pending)
 
-| | |
+**CVE:** requested via GitHub Security Advisory · *this title is updated the moment a CVE ID is assigned*  
+**Severity:** High — [CVSS 3.1 7.1](https://www.first.org/cvss/calculator/3.1#CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H) · AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H  
+**CWE:** [CWE-22](https://cwe.mitre.org/data/definitions/22.html) path traversal → [CWE-73](https://cwe.mitre.org/data/definitions/73.html) arbitrary file delete  
+**Platform:** Windows-hosted OrchardCore (confirmed) · Linux not exploitable via encoded separators (see matrix)  
+**Auth:** authenticated user with `MediaPermissions.ManageMedia`  
+**Status:** reported privately · coordinated disclosure
+
+![severity](https://img.shields.io/badge/severity-high%207.1-red) ![cwe](https://img.shields.io/badge/CWE--22-path%20traversal-orange) ![platform](https://img.shields.io/badge/platform-Windows-blue) ![status](https://img.shields.io/badge/status-reported%20privately-yellow)
+
+---
+
+## TL;DR
+
+`DELETE /api/media/tus/{fileId}` passes the raw route value into
+`Path.Combine(tempRoot, fileId)`; tusdotnet's delete intent only checks that the
+file exists and is not expired. An authenticated media manager can therefore
+delete **any file the process can write** — app binaries, `web.config`,
+`appsettings.json`, another tenant's `App_Data` — by sending `..\` segments
+(or an absolute path) as the upload ID. No real upload is required.
+
+## Affected versions
+
+| Version | Status |
 |---|---|
-| Product | OrchardCore (OrchardCore.Media.Tus) |
-| Class | CWE-22 path traversal -> CWE-73 arbitrary file delete |
-| Severity | High — CVSS 3.1 7.1 |
-| Tested | main @ 382bc1cb208abec441fda9c948ac6a4ca7c65c83 (Windows, net11.0, SQLite) |
-| Auth | authenticated user with MediaPermissions.ManageMedia |
-| Status | **reported privately, coordinated disclosure** |
+| v3.0.1 (2026-07-09) and earlier | **not affected** — TUS feature absent |
+| main (since `0a12489`, 2026-08-04 "Media Gallery Vue 3" #14256) | **affected** |
+| future 3.x builds from main | affected until fixed |
 
-## Summary
-
-The TUS endpoint is mapped as `/api/media/tus/{fileId?}`. On `DELETE`, tusdotnet
-only requires the upload to "exist" and not be expired; the storage layer then
-deletes `Path.Combine(tempRoot, fileId)` where `fileId` is the raw route value.
-A caller can delete any file the application process can write by sending a
-traversal value (on Windows a plain backslash suffices).
+No stable release contains the vulnerable TUS storage yet; the finding affects
+the current main branch and any build/deployment taken from it.
 
 ## Root cause
 
@@ -25,16 +39,39 @@ traversal value (on Windows a plain backslash suffices).
 
 ```csharp
 private string GetDataPath(string fileId) =>
-    Path.Combine(_tempDirectory, fileId);
+    Path.Combine(_tempDirectory, fileId);   // fileId = raw route value
 ```
 
-`DeleteFileHandler` requires only `FileExist` + `FileHasNotExpired`:
-`File.Exists` on the combined path is true for any existing target, and a missing
-expiration cache entry is treated as "not expired". Then
-`DeleteFileAsync(fileId)` -> `TryDelete` -> `File.Delete`.
+`DeleteFileHandler` requires only:
+
+1. `FileExist` → `File.Exists(Path.Combine(tempRoot, fileId))`
+2. `FileHasNotExpired` → missing cache key ⇒ treated as not expired
+
+then `DeleteFileAsync(fileId)` → `TryDelete` → `File.Delete(...)`.
 
 Default temp root: `%LOCALAPPDATA%\OrchardCore\Temp\<Tenant>\TusUploads`
-(or `OrchardCore:TempDirectory:Path` when configured).
+(or `OrchardCore:TempDirectory:Path`).
+
+## Exploit matrix (tested on Windows, net11.0, SQLite)
+
+| Payload | Result | File deleted |
+|---|---|---|
+| unauthenticated `..\..\..\victim.txt` | 404 | no (auth required) |
+| raw backslash `..\..\..\victim.txt` | **204** | **yes** |
+| encoded `..%5C..%5C..%5Cvictim.txt` | **204** | **yes** |
+| encoded `..%2F..%2F..%2Fvictim.txt` | 404 | no (not decoded) |
+| absolute `C:\lab\abs-victim.txt` | **204** | **yes** |
+| `HEAD` traversal (existence oracle) | **200** | — |
+
+Evidence: `evidence/transcript.txt`, `evidence/advanced.txt`.
+
+## Impact
+
+An authenticated media manager can delete arbitrary files writable by the app:
+application binaries, configuration, other tenants' `App_Data`, deployment
+artefacts → persistent DoS, tenant-isolation loss, and potential host takeover
+when executable configuration is writable (same boundary as
+[GHSA-hfwg-3vv2-mprx](https://github.com/OrchardCMS/OrchardCore/security/advisories/GHSA-hfwg-3vv2-mprx)).
 
 ## Reproduction
 
@@ -45,25 +82,39 @@ Tus-Resumable: 1.0.0
 Cookie: <session of a ManageMedia user>
 ```
 
-Result: **HTTP 204** and the victim file outside the temp directory was deleted.
-Evidence: `evidence/transcript.txt`, `evidence/proof.txt`.
-PoC: `poc/poc_f001.py` (local lab only).
+```console
+204 No Content        # victim file outside the temp root deleted
+```
 
-## Impact
+Automation: `poc/poc_f001.py` (env `F001_BASE`, `F001_LAB`).
 
-An authenticated media manager can delete arbitrary files writable by the app:
-binaries, `web.config`/`appsettings.json`, other tenants' `App_Data`, deployment
-artefacts -> denial of service, tenant-isolation loss, potential host takeover.
+## Detection
 
-## Remediation
+- IIS/Kestrel/WAF: `DELETE` to `/api/media/tus/*` whose path contains
+  `..`, `%5C`, `%2f`, or a drive letter; 204 responses for such IDs.
+- OrchardCore log: TUS delete of IDs that are not GUIDs (legit IDs are 32-char hex).
+- EDR: `w3wp.exe`/`dotnet.exe` deleting files outside `App_Data`/`Media`.
 
-Reject `fileId` values containing path separators or rooted paths, and/or enforce
-containment after resolution (the `PathExtensions.IsOutsideOfBasePath` pattern
-introduced by PR #20120). Apply the same to the Azure Blob and S3 TUS temp stores.
-Until a fix is available: disable `OrchardCore.Media.Tus` or restrict
-ManageMedia to trusted administrators only.
+## Mitigation
 
-## Disclosure
+- Patch: validate/reject `fileId` (separators, rooted paths) and enforce
+  containment after resolution (the `PathExtensions.IsOutsideOfBasePath` pattern
+  from PR #20120). Apply to Azure/S3 TUS temp stores too.
+- Interim: disable `OrchardCore.Media.Tus`, or restrict `ManageMedia` to trusted
+  administrators; audit TUS DELETE logs.
 
-Reported privately via GitHub Security Advisories (draft in `advisory.md`).
-The full technical details are published here **after** a fixed release ships.
+## Timeline
+
+| Date | Event |
+|---|---|
+| 2026-12-23 | Finding reproduced on main @ `382bc1c` (Windows lab) |
+| 2026-12-23 | Private GitHub Security Advisory submitted to OrchardCore |
+| — | CVE assignment / fix / coordinated public release |
+
+## Credit
+
+Research and PoC: **Parsa Mahmoudi**. Tested only in a local lab.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
