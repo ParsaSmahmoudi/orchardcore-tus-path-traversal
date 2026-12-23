@@ -6,8 +6,8 @@ enabled and an account holding ManageMedia.
 """
 import http.cookiejar, os, re, sys, urllib.error, urllib.parse, urllib.request
 
-BASE = "http://127.0.0.1:5099"
-LAB = r"E:\vastaiQwen3.8-27b\hunts\oss-aspnet\lab"
+BASE = os.environ.get("F001_BASE", "http://127.0.0.1:5099")
+LAB = os.environ.get("F001_LAB", r"C:\lab")
 TEMP = os.path.join(LAB, "temp", "Default", "TusUploads")
 VICTIM = os.path.join(LAB, "victim.txt")
 
